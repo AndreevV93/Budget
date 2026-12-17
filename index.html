@@ -1900,6 +1900,7 @@
           <canvas id="curiousChart"></canvas>
         </div>
         <div id="curiousHeatmap" class="hidden"></div>
+        <div id="curiousTopDetail" class="hidden" style="margin-top:10px"></div>
         <div class="curious-hint" id="curiousHint"></div>
         <div class="empty-state hidden" id="curiousEmpty">Недостаточно данных за период</div>
       </div>
@@ -2207,6 +2208,11 @@
       <button class="period-tab" data-hist-type="expense">Траты</button>
       <button class="period-tab" data-hist-type="transfer">Переводы</button>
     </div>
+    <div class="card" id="histCatFilterCard" style="margin-bottom:12px;padding:12px">
+      <div class="filter-section-title" style="margin:0 0 8px">Категории / подкатегории расходов</div>
+      <div class="filter-chips" id="histCatChips"></div>
+      <button type="button" class="btn btn-ghost btn-sm" id="btnClearHistCats" style="width:100%;margin-top:8px">Сбросить категории</button>
+    </div>
     <div class="period-tabs" id="historyPeriodTabs">
       <button class="period-tab active" data-hist-period="month">Месяц</button>
       <button class="period-tab" data-hist-period="range">Период</button>
@@ -2437,6 +2443,22 @@
         <button type="button" class="btn btn-ghost btn-sm" id="pdfSelectAll" style="flex:1">Выбрать всё</button>
         <button type="button" class="btn btn-ghost btn-sm" id="pdfSelectNone" style="flex:1">Снять всё</button>
       </div>
+      <div class="filter-section-title" style="margin-top:14px">Шаблоны настроек</div>
+      <div class="form-group">
+        <label>Сохранённый шаблон</label>
+        <select id="pdfTemplateSelect"><option value="">— не выбран —</option></select>
+      </div>
+      <div class="form-row">
+        <div class="form-group" style="flex:1">
+          <label>Имя нового шаблона</label>
+          <input type="text" id="pdfTemplateName" placeholder="Например: Еженедельный">
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <button type="button" class="btn btn-secondary btn-sm" id="pdfTemplateSave" style="flex:1">Сохранить шаблон</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="pdfTemplateApply" style="flex:1">Применить</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="pdfTemplateDelete" style="flex:1">Удалить</button>
+      </div>
       <button class="btn btn-primary" id="btnPdfGo" style="margin-top:14px">Сформировать отчёт</button>
     </div>
   </div>
@@ -2611,7 +2633,8 @@
       statsFilterCats: [],
       statsFilterSources: [],
       histSearch: '',
-      histQuick: null
+      histQuick: null,
+      histFilterCats: []
     };
 
     let syncConfig = { binId: '', masterKey: '', lastSync: null };
@@ -3942,7 +3965,9 @@
       const expData = [];
       const expColors = [];
       const expRootIds = [];
-      Object.entries(expByCat).forEach(([catId, sum]) => {
+      Object.entries(expByCat)
+        .sort((a, b) => b[1] - a[1])
+        .forEach(([catId, sum]) => {
         const cat = getCategory(catId);
         if (cat && sum > 0) {
           expLabels.push(cat.name);
@@ -4199,6 +4224,10 @@
 
       const { from: rangeFrom, to: rangeTo } = getCuriousDateRange();
       const hint = document.getElementById('curiousHint');
+      if (curiousType !== 'top') {
+        const td = document.getElementById('curiousTopDetail');
+        if (td) { td.classList.add('hidden'); td.innerHTML = ''; }
+      }
 
       const expenses = filterCuriousTx('expense', rangeFrom, rangeTo);
       const incomes = filterCuriousTx('income', rangeFrom, rangeTo);
@@ -4342,7 +4371,14 @@
         entries = entries.slice(0, 10);
         if (!entries.length) return showCuriousEmpty(true);
         showCuriousEmpty(false);
-        const labels = entries.map(e => e.name);
+        const totalTop = entries.reduce((s, e) => s + e.sum, 0) || 1;
+        const labels = entries.map(e => {
+          if (curiousType === 'top') {
+            const pct = Math.round((e.sum / totalTop) * 100);
+            return e.name + ' (' + pct + '%)';
+          }
+          return e.name;
+        });
         const data = entries.map(e =>
           curiousType === 'frequency' ? e.cnt : curiousType === 'avgcheck' ? roundMoney(e.avg) : e.sum
         );
@@ -4359,10 +4395,36 @@
           },
           options: {
             ...curiousBarOptions(),
-            indexAxis: 'y'
+            indexAxis: 'y',
+            onClick: curiousType === 'top' ? (evt, elements) => {
+              if (!elements.length) return;
+              const idx = elements[0].index;
+              const ent = entries[idx];
+              if (ent) showCuriousTopSubcats(ent.id, ent.name, ent.sum, totalTop, expenses);
+            } : undefined
           }
         });
-        if (curiousType === 'top') hint.textContent = 'Топ категорий по сумме трат за период.';
+        const topDetail = document.getElementById('curiousTopDetail');
+        if (topDetail) {
+          if (curiousType === 'top') {
+            topDetail.classList.remove('hidden');
+            topDetail.innerHTML = entries.map(e => {
+              const pct = Math.round((e.sum / totalTop) * 100);
+              return '<button type="button" class="expense-line" data-curious-top-cat="' + e.id + '" data-curious-top-sum="' + e.sum + '" data-curious-top-name="' + e.name.replace(/"/g, '&quot;') + '" style="width:100%;text-align:left;border:none;background:transparent;cursor:pointer;padding:8px 4px">' +
+                '<span class="el-name"><span class="legend-dot" style="background:' + e.color + ';display:inline-block;margin-right:6px"></span>' + e.name + '</span>' +
+                '<span class="el-sum">' + formatMoney(e.sum) + ' · ' + pct + '%</span></button>';
+            }).join('') + '<div id="curiousTopSub" class="hidden" style="margin-top:8px;padding:10px;background:#FFF7ED;border-radius:12px"></div>';
+            topDetail.querySelectorAll('[data-curious-top-cat]').forEach(btn => {
+              btn.addEventListener('click', () => {
+                showCuriousTopSubcats(btn.dataset.curiousTopCat, btn.dataset.curiousTopName, parseFloat(btn.dataset.curiousTopSum), totalTop, expenses);
+              });
+            });
+          } else {
+            topDetail.classList.add('hidden');
+            topDetail.innerHTML = '';
+          }
+        }
+        if (curiousType === 'top') hint.textContent = 'Топ категорий с % от общих трат. Нажмите категорию (график или список) — подкатегории с % внутри и от общего.';
         else if (curiousType === 'frequency') hint.textContent = 'Сколько раз категория встречалась в разбивках расходов (не число чеков).';
         else hint.textContent = 'Средняя сумма на одно вхождение категории в разбивке.';
         return;
@@ -5290,6 +5352,34 @@
       return Object.entries(byLeaf).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
     }
 
+    function showCuriousTopSubcats(rootId, name, catSum, totalAll, expenses) {
+      const box = document.getElementById('curiousTopSub');
+      const detail = document.getElementById('curiousTopDetail');
+      if (!detail) return;
+      if (!box) {
+        const div = document.createElement('div');
+        div.id = 'curiousTopSub';
+        div.style.cssText = 'margin-top:8px;padding:10px;background:#FFF7ED;border-radius:12px';
+        detail.appendChild(div);
+      }
+      const el = document.getElementById('curiousTopSub');
+      const entries = getExpenseLeafBreakdown(rootId, expenses || []);
+      let html = '<div style="font-weight:700;margin-bottom:8px">' + (name || getCategoryLabel(rootId)) + ' — подкатегории</div>';
+      if (!entries.length) {
+        html += '<div class="text-muted text-sm">Нет подкатегорий / разбивки</div>';
+      } else {
+        entries.forEach(([id, sum]) => {
+          const pctCat = catSum ? Math.round((sum / catSum) * 100) : 0;
+          const pctAll = totalAll ? Math.round((sum / totalAll) * 100) : 0;
+          html += '<div class="expense-line"><span class="el-name">' + getCategoryLeafLabel(id) +
+            '</span><span class="el-sum">' + formatMoney(sum) + ' · ' + pctCat + '% кат. · ' + pctAll + '% всего</span></div>';
+        });
+      }
+      el.innerHTML = html;
+      el.classList.remove('hidden');
+      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
     function renderExpenseLines(containerId, labels, data, colors, rootIds, expenses) {
       const total = data.reduce((a, b) => a + b, 0);
       const el = document.getElementById(containerId);
@@ -5669,6 +5759,20 @@
           if (from && tx.date < from) return false;
           if (to && tx.date > to) return false;
         }
+        if (state.histFilterCats && state.histFilterCats.length) {
+          if (tx.type !== 'expense') return false;
+          const splits = tx.splits || [];
+          const ok = splits.some(sp => {
+            const cid = sp.categoryId;
+            return state.histFilterCats.some(fid => {
+              if (cid === fid) return true;
+              if (getRootCategoryId(cid) === fid) return true;
+              if (getRootCategoryId(fid) === cid) return true;
+              return false;
+            });
+          });
+          if (!ok) return false;
+        }
         if (q) {
           const parts = [];
           if (tx.note) parts.push(tx.note);
@@ -5694,8 +5798,38 @@
       }).sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
     }
 
+    function renderHistCatChips() {
+      const box = document.getElementById('histCatChips');
+      if (!box) return;
+      const cats = (state.categories || []).slice().sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+      if (!cats.length) {
+        box.innerHTML = '<span class="text-muted text-sm">Нет категорий</span>';
+        return;
+      }
+      // parents first, then subs under visual
+      const tops = cats.filter(c => !c.parentId);
+      const html = [];
+      tops.forEach(p => {
+        const active = (state.histFilterCats || []).includes(p.id) ? 'active' : '';
+        html.push('<button type="button" class="filter-chip ' + active + '" data-hist-cat="' + p.id + '">' +
+          '<span class="legend-dot" style="background:' + p.color + ';display:inline-block;margin-right:4px"></span>' + p.name + '</button>');
+        cats.filter(c => c.parentId === p.id).forEach(sub => {
+          const a2 = (state.histFilterCats || []).includes(sub.id) ? 'active' : '';
+          html.push('<button type="button" class="filter-chip ' + a2 + '" data-hist-cat="' + sub.id + '">' +
+            '<span class="legend-dot" style="background:' + (sub.color || p.color) + ';display:inline-block;margin-right:4px"></span>◆ ' + sub.name + '</button>');
+        });
+      });
+      // orphans without parent in list
+      cats.filter(c => c.parentId && !cats.some(p => p.id === c.parentId)).forEach(sub => {
+        const a2 = (state.histFilterCats || []).includes(sub.id) ? 'active' : '';
+        html.push('<button type="button" class="filter-chip ' + a2 + '" data-hist-cat="' + sub.id + '">◆ ' + sub.name + '</button>');
+      });
+      box.innerHTML = html.join('');
+    }
+
     function renderHistory() {
       updateNavBadge();
+      renderHistCatChips();
       document.querySelectorAll('#histQuickChips .quick-chip').forEach(c => {
         c.classList.toggle('active', c.dataset.histQuick === state.histQuick);
       });
@@ -7455,6 +7589,16 @@
           renderStats();
           return;
         }
+        if (e.target.closest('[data-hist-cat]')) {
+          const id = e.target.closest('[data-hist-cat]').dataset.histCat;
+          state.histFilterCats = state.histFilterCats || [];
+          const i = state.histFilterCats.indexOf(id);
+          if (i >= 0) state.histFilterCats.splice(i, 1);
+          else state.histFilterCats.push(id);
+          state.histPage = 1;
+          renderHistory();
+          return;
+        }
         if (e.target.closest('[data-filter-src]')) {
           const id = e.target.closest('[data-filter-src]').dataset.filterSrc;
           const i = state.statsFilterSources.indexOf(id);
@@ -7611,7 +7755,15 @@
       });
 
       // Export / Import
+      document.getElementById('btnClearHistCats')?.addEventListener('click', () => {
+        state.histFilterCats = [];
+        state.histPage = 1;
+        renderHistory();
+        toast('Фильтр категорий сброшен');
+      });
+
       document.getElementById('btnExportPdf').addEventListener('click', () => {
+        renderPdfTemplateSelect();
         document.getElementById('pdfModal').classList.add('show');
       });
       document.getElementById('pdfModalClose').addEventListener('click', () => {
@@ -7623,6 +7775,103 @@
       document.getElementById('pdfPeriod').addEventListener('change', e => {
         document.getElementById('pdfCustomDates').style.display = e.target.value === 'custom' ? 'flex' : 'none';
       });
+      const PDF_TPL_KEY = 'budget_pdf_templates_v1';
+      function loadPdfTemplates() {
+        try { return JSON.parse(localStorage.getItem(PDF_TPL_KEY) || '[]'); } catch (e) { return []; }
+      }
+      function persistPdfTemplates(list) {
+        try { localStorage.setItem(PDF_TPL_KEY, JSON.stringify(list)); } catch (e) {}
+      }
+      function collectPdfSettings() {
+        const textIds = [];
+        ['pdfBal','pdfSummary','pdfExpCats','pdfIncSrc','pdfLinked','pdfPlanned','pdfAutopay','pdfTx'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el && el.checked) textIds.push(id);
+        });
+        const charts = [...document.querySelectorAll('#pdfModal .pdf-chart:checked')].map(c => c.value);
+        return {
+          period: document.getElementById('pdfPeriod')?.value || 'all',
+          from: document.getElementById('pdfFrom')?.value || '',
+          to: document.getElementById('pdfTo')?.value || '',
+          textIds,
+          charts
+        };
+      }
+      function applyPdfSettings(s) {
+        if (!s) return;
+        const period = document.getElementById('pdfPeriod');
+        if (period && s.period) {
+          period.value = s.period;
+          document.getElementById('pdfCustomDates').style.display = s.period === 'custom' ? 'flex' : 'none';
+        }
+        if (s.from) document.getElementById('pdfFrom').value = s.from;
+        if (s.to) document.getElementById('pdfTo').value = s.to;
+        ['pdfBal','pdfSummary','pdfExpCats','pdfIncSrc','pdfLinked','pdfPlanned','pdfAutopay','pdfTx'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.checked = (s.textIds || []).includes(id);
+        });
+        document.querySelectorAll('#pdfModal .pdf-chart').forEach(c => {
+          c.checked = (s.charts || []).includes(c.value);
+        });
+      }
+      function renderPdfTemplateSelect() {
+        const sel = document.getElementById('pdfTemplateSelect');
+        if (!sel) return;
+        const list = loadPdfTemplates();
+        const cur = sel.value;
+        sel.innerHTML = '<option value="">— не выбран —</option>' +
+          list.map(t => '<option value="' + t.id + '">' + t.name + '</option>').join('');
+        if (cur && list.some(t => t.id === cur)) sel.value = cur;
+      }
+      renderPdfTemplateSelect();
+      // refresh templates when opening pdf modal
+      const openPdfBtn = document.getElementById('btnPdfExport') || document.getElementById('btnExportPdf');
+      document.querySelectorAll('[data-open-pdf], #btnPdf, #btnOpenPdf').forEach(() => {});
+      document.getElementById('pdfTemplateSave')?.addEventListener('click', () => {
+        const name = (document.getElementById('pdfTemplateName')?.value || '').trim();
+        if (!name) return toast('Введите имя шаблона');
+        const list = loadPdfTemplates();
+        const settings = collectPdfSettings();
+        const existing = list.find(t => t.name.toLowerCase() === name.toLowerCase());
+        if (existing) {
+          existing.settings = settings;
+          toast('Шаблон «' + name + '» обновлён');
+        } else {
+          list.push({ id: uid(), name, settings });
+          toast('Шаблон «' + name + '» сохранён');
+        }
+        persistPdfTemplates(list);
+        renderPdfTemplateSelect();
+        const sel = document.getElementById('pdfTemplateSelect');
+        const saved = list.find(t => t.name.toLowerCase() === name.toLowerCase());
+        if (sel && saved) sel.value = saved.id;
+      });
+      document.getElementById('pdfTemplateApply')?.addEventListener('click', () => {
+        const id = document.getElementById('pdfTemplateSelect')?.value;
+        if (!id) return toast('Выберите шаблон');
+        const t = loadPdfTemplates().find(x => x.id === id);
+        if (!t) return toast('Шаблон не найден');
+        applyPdfSettings(t.settings);
+        toast('Применён шаблон «' + t.name + '»');
+      });
+      document.getElementById('pdfTemplateSelect')?.addEventListener('change', e => {
+        const id = e.target.value;
+        if (!id) return;
+        const t = loadPdfTemplates().find(x => x.id === id);
+        if (t) applyPdfSettings(t.settings);
+      });
+      document.getElementById('pdfTemplateDelete')?.addEventListener('click', () => {
+        const id = document.getElementById('pdfTemplateSelect')?.value;
+        if (!id) return toast('Выберите шаблон');
+        const list = loadPdfTemplates();
+        const t = list.find(x => x.id === id);
+        if (!t) return;
+        if (!confirm('Удалить шаблон «' + t.name + '»?')) return;
+        persistPdfTemplates(list.filter(x => x.id !== id));
+        renderPdfTemplateSelect();
+        toast('Шаблон удалён');
+      });
+
       document.getElementById('btnPdfGo').addEventListener('click', () => {
         exportStatsPdf();
         document.getElementById('pdfModal').classList.remove('show');
