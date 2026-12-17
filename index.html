@@ -1229,12 +1229,17 @@
       flex-direction: column;
       align-items: stretch;
       border-bottom: 1px solid #E7E5E4;
-      padding: 8px 0;
+      padding: 6px 0;
       font-size: 0.82rem;
       cursor: default;
-      gap: 4px;
+      gap: 2px;
     }
     .exp-sub-list .expense-line:last-child { border-bottom: none; }
+    .exp-sub-list .expense-line .el-name,
+    .exp-sub-list .expense-line .el-sum {
+      flex: 0 0 auto;
+      width: 100%;
+    }
     .exp-sub-list .expense-line .el-sum {
       text-align: left;
       padding-left: 1.15em;
@@ -1245,7 +1250,15 @@
     #expenseSubDetail .expense-line {
       flex-direction: column;
       align-items: stretch;
-      gap: 4px;
+      gap: 2px;
+      padding: 6px 0;
+    }
+    #curiousTopSub .expense-line .el-name,
+    #curiousTopSub .expense-line .el-sum,
+    #expenseSubDetail .expense-line .el-name,
+    #expenseSubDetail .expense-line .el-sum {
+      flex: 0 0 auto;
+      width: 100%;
     }
     #curiousTopSub .expense-line .el-sum,
     #expenseSubDetail .expense-line .el-sum {
