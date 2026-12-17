@@ -542,6 +542,30 @@
       margin-top: 12px;
     }
 
+    /* Расходы по категориям — всегда полная ширина, текст слева / цифры справа */
+    #expenseLegend.chart-legend {
+      display: block;
+      width: 100%;
+    }
+    #expenseLegend .exp-cat-block {
+      width: 100%;
+      box-sizing: border-box;
+    }
+    #expenseLegend .expense-line {
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    /* Доходы по источникам — тот же формат строк */
+    #incomeLegend.chart-legend {
+      display: block;
+      width: 100%;
+    }
+    #incomeLegend .expense-line {
+      width: 100%;
+      box-sizing: border-box;
+    }
+
     .legend-item {
       display: flex;
       align-items: center;
@@ -5402,9 +5426,9 @@
       if (!el) return;
       el.innerHTML = labels.map((l, i) => {
         const pct = total ? Math.round(data[i] / total * 100) : 0;
-        return `<div class="legend-item">
-          <span class="legend-dot" style="background:${colors[i]}"></span>
-          ${l}: ${formatMoney(data[i])} (${pct}%)
+        return `<div class="expense-line">
+          <span class="el-name"><span class="legend-dot" style="background:${colors[i]};display:inline-block;margin-right:6px"></span>${l}</span>
+          <span class="el-sum">${formatMoney(data[i])} · ${pct}%</span>
         </div>`;
       }).join('');
     }
@@ -5466,7 +5490,7 @@
               const pctCat = catSum ? Math.round(sum / catSum * 100) : 0;
               const pctAll = totalAll ? Math.round(sum / totalAll * 100) : 0;
               return `<div class="expense-line">
-                <span class="el-name">${name}</span>
+                <span class="el-name">◆ ${name}</span>
                 <span class="el-sum">${formatMoney(sum)} · ${pctCat}% кат. · ${pctAll}% всего</span>
               </div>`;
             }).join('')
