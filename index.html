@@ -1177,36 +1177,38 @@
       display: flex;
       flex-direction: row;
       flex-wrap: nowrap;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 10px;
+      justify-content: flex-start;
+      align-items: center;
+      gap: 12px;
       padding: 8px 0;
       border-bottom: 1px solid var(--border);
       min-width: 0;
+      width: 100%;
+      box-sizing: border-box;
     }
     .expense-line:last-child { border-bottom: none; }
     .expense-line .el-name {
-      flex: 1 1 auto;
+      flex: 1 1 0;
       min-width: 0;
       overflow: visible;
       white-space: normal;
       overflow-wrap: anywhere;
       word-break: break-word;
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       gap: 4px;
       line-height: 1.35;
       text-align: left;
+      justify-content: flex-start;
     }
     .expense-line .el-sum {
       flex: 0 0 auto;
-      max-width: 48%;
+      margin-left: auto;
       font-weight: 600;
-      white-space: normal;
-      overflow-wrap: anywhere;
-      word-break: break-word;
+      white-space: nowrap;
       text-align: right;
       line-height: 1.35;
+      font-variant-numeric: tabular-nums;
     }
     .expense-line .chev {
       display: inline-block;
@@ -1214,7 +1216,6 @@
       color: var(--text-secondary);
       transition: transform 0.15s;
       flex-shrink: 0;
-      margin-top: 1px;
     }
     .expense-line.open .chev { transform: rotate(90deg); }
     .exp-cat-block { border-bottom: 1px solid var(--border); }
@@ -1229,50 +1230,58 @@
     .exp-sub-list .expense-line {
       flex-direction: row;
       flex-wrap: nowrap;
-      align-items: flex-start;
+      align-items: center;
+      justify-content: flex-start;
       border-bottom: 1px solid #E7E5E4;
       padding: 6px 0;
       font-size: 0.82rem;
       cursor: default;
-      gap: 10px;
+      gap: 12px;
     }
     .exp-sub-list .expense-line:last-child { border-bottom: none; }
     .exp-sub-list .expense-line .el-name {
-      flex: 1 1 auto;
+      flex: 1 1 0;
       min-width: 0;
-      width: auto;
+      text-align: left;
     }
     .exp-sub-list .expense-line .el-sum {
       flex: 0 0 auto;
+      margin-left: auto;
+      max-width: none;
       width: auto;
-      max-width: 52%;
       text-align: right;
+      white-space: nowrap;
       padding-left: 0;
       color: var(--text-secondary);
       font-weight: 600;
+      font-variant-numeric: tabular-nums;
     }
     #curiousTopSub .expense-line,
     #expenseSubDetail .expense-line {
       flex-direction: row;
       flex-wrap: nowrap;
-      align-items: flex-start;
-      gap: 10px;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 12px;
       padding: 6px 0;
+      width: 100%;
     }
     #curiousTopSub .expense-line .el-name,
     #expenseSubDetail .expense-line .el-name {
-      flex: 1 1 auto;
+      flex: 1 1 0;
       min-width: 0;
-      width: auto;
       text-align: left;
     }
     #curiousTopSub .expense-line .el-sum,
     #expenseSubDetail .expense-line .el-sum {
       flex: 0 0 auto;
+      margin-left: auto;
+      max-width: none;
       width: auto;
-      max-width: 52%;
       text-align: right;
+      white-space: nowrap;
       color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
     }
 
     .collapsible-head {
